@@ -1,0 +1,4 @@
+Create a gear with 20 teeth and a center hole
+Build a rectangular base plate 120 by 80 by 10 mm with four corner holes
+Create a cylinder with radius 15 and height 40, then cut a center hole radius 5
+Create a base box 60x40x8 and add a gear on top with 16 teeth and thickness 6
