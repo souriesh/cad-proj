@@ -29,6 +29,17 @@ def parse_components(payload: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(params, dict):
             raise ParseError(f"Component at index {index} has invalid 'parameters'")
 
-        normalized.append({"type": ctype.strip().lower(), "parameters": params})
+        component = {"type": ctype.strip().lower(), "parameters": params}
+        for key in ("name", "group", "role", "target"):
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                component[key] = value.strip()
+
+        for key in ("rx", "ry", "rz"):
+            value = item.get(key)
+            if isinstance(value, (int, float)):
+                component[key] = float(value)
+
+        normalized.append(component)
 
     return normalized

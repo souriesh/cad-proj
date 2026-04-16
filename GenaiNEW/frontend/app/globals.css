@@ -195,6 +195,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
+  flex-wrap: wrap;
   margin-bottom: 0.55rem;
 }
 
@@ -206,6 +207,8 @@ h2 {
 .tab-row {
   display: flex;
   gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .tab {
@@ -217,6 +220,22 @@ h2 {
 .tab.active {
   background: var(--accent);
   color: #fff;
+}
+
+.copy-btn {
+  background: rgba(31, 36, 48, 0.09);
+  color: var(--ink-1);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(31, 36, 48, 0.08);
+}
+
+.copy-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(15, 118, 110, 0.14);
+}
+
+.copy-btn:disabled {
+  opacity: 0.45;
 }
 
 pre {
@@ -231,6 +250,15 @@ pre {
   font-family: var(--font-code), monospace;
   font-size: 0.84rem;
   line-height: 1.45;
+}
+
+.copy-status {
+  margin: 0.35rem 0 0;
+  align-self: end;
+  justify-self: end;
+  font-size: 0.88rem;
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 
 @media (min-width: 980px) {

@@ -29,7 +29,23 @@ Return exactly one JSON object in this schema:
     }
   ]
 }
-Supported component types: gear, hole, cylinder, base.
+Supported component types:
+- base, cylinder, gear, hole
+- box, plate, shaft, tube, flange, bushing, pulley, spacer, standoff
+- l_bracket, u_bracket, gusset, hex_nut, bolt, washer, bearing_block
+- coupling, key, pin, slot_plate, flywheel
+
+Type selection rules:
+- Prefer the most specific mechanical type over generic types.
+- Do NOT model shafts/spacers/pins/bolts/washers/standoffs as generic cylinder unless explicitly requested as cylinder.
+- Use cylinder only when user explicitly asks for a cylinder.
+- Use hole only for subtractive cuts.
+- Never place all components at the same coordinates unless user explicitly requests overlap.
+- Use realistic non-zero offsets for assemblies and repeated features.
+- Add stable part names when there are multiple parts.
+- Use target for hole-like or cut-like components when a part should modify another part.
+- Use group or role to describe assembly membership when it helps keep parts separate.
+- Include rx, ry, rz when orientation matters.
 Use numeric values for dimensions.
 If user mentions a center hole in a gear, represent it with gear parameter bore_radius.
 """.strip()
@@ -209,4 +225,7 @@ class GroqService:
             "- Return JSON only\n"
             "- No markdown, no prose, no comments\n"
             "- Include top-level key 'components' only\n"
+            "- Use specific mechanical component types when possible\n"
+            "- Give each repeated feature its own coordinates\n"
+            "- Add name, target, group, role, rx, ry, rz when useful\n"
         )

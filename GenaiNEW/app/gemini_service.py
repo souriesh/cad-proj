@@ -29,7 +29,23 @@ Return exactly one JSON object in this schema:
     }
   ]
 }
-Supported component types: gear, hole, cylinder, base.
+Supported component types:
+- base, cylinder, gear, hole
+- box, plate, shaft, tube, flange, bushing, pulley, spacer, standoff
+- l_bracket, u_bracket, gusset, hex_nut, bolt, washer, bearing_block
+- coupling, key, pin, slot_plate, flywheel
+
+Type selection rules:
+- Prefer the most specific mechanical type over generic types.
+- Do NOT model shafts/spacers/pins/bolts/washers/standoffs as generic cylinder unless explicitly requested as cylinder.
+- Use cylinder only when user explicitly asks for a cylinder.
+- Use hole only for subtractive cuts.
+- Never place all components at the same coordinates unless user explicitly requests overlap.
+- Use realistic non-zero offsets for assemblies and repeated features.
+- Add stable part names when there are multiple parts.
+- Use target for hole-like or cut-like components when a part should modify another part.
+- Use group or role to describe assembly membership when it helps keep parts separate.
+- Include rx, ry, rz when orientation matters.
 Use numeric values for dimensions.
 If user mentions a center hole in a gear, represent it with gear parameter bore_radius.
 """.strip()
@@ -230,4 +246,99 @@ class GeminiService:
             "- Return JSON only\n"
             "- No markdown, no prose, no comments\n"
             "- Include top-level key 'components' only\n"
+            "- Use specific mechanical component types when possible\n"
+            "- Give each repeated feature its own coordinates\n"
+            "- Add name, target, group, role, rx, ry, rz when useful\n"
+        )
+
+    def refine_components_to_json(self, prompt: str, draft_payload: dict[str, Any]) -> dict[str, Any]:
+        """Refine an existing draft component payload using Gemini."""
+        generation_prompt = self._build_refinement_prompt(prompt, draft_payload)
+
+        response = None
+        last_error: Exception | None = None
+
+        if self.single_request_mode:
+            selected_candidates = [self.model_name]
+        else:
+            resolved_candidates = self.resolved_model_candidates()
+            selected_candidates = resolved_candidates or self.candidate_models()
+
+        LOGGER.info("Gemini refinement attempt order: %s", ", ".join(selected_candidates))
+
+        for candidate in selected_candidates:
+            try:
+                model = genai.GenerativeModel(candidate)
+                request_payload = {
+                    "model": candidate,
+                    "contents": generation_prompt,
+                    "generation_config": {
+                        "temperature": 0.05,
+                        "top_p": 0.95,
+                        "max_output_tokens": 2048,
+                    },
+                }
+                LOGGER.info("Gemini refinement payload: %s", json.dumps(request_payload, ensure_ascii=True))
+                response = model.generate_content(
+                    generation_prompt,
+                    generation_config={"temperature": 0.05, "top_p": 0.95, "max_output_tokens": 2048},
+                )
+                break
+            except Exception as exc:
+                last_error = exc
+                LOGGER.warning("Gemini refinement failed for model %s: %s", candidate, exc)
+
+                lowered = str(exc).lower()
+                if "429" in lowered or "quota" in lowered or "not found" in lowered or "404" in lowered:
+                    continue
+                raise GeminiError(f"Gemini refinement failure: {exc}") from exc
+
+        if response is None:
+            detail = str(last_error) if last_error else "Unknown error"
+            raise GeminiError(
+                "Gemini refinement failed after trying all configured models. "
+                f"Configured model: {self.model_name}. "
+                f"Fallbacks: {', '.join(self.fallback_models) or 'none'}. "
+                f"Resolved candidates: {', '.join(selected_candidates) or 'none'}. "
+                f"Last error: {detail}"
+            )
+
+        text = (getattr(response, "text", None) or "").strip()
+        if not text:
+            raise GeminiError("Gemini returned empty refinement response")
+
+        normalized = self._strip_json_fences(text)
+
+        try:
+            payload = json.loads(normalized)
+        except json.JSONDecodeError as exc:
+            LOGGER.error("Invalid JSON from Gemini refinement: %s", normalized)
+            raise GeminiError(f"Invalid JSON from Gemini refinement: {exc}") from exc
+
+        if not isinstance(payload, dict):
+            raise GeminiError("Gemini refinement JSON root must be an object")
+
+        return payload
+
+    @staticmethod
+    def _build_refinement_prompt(prompt: str, draft_payload: dict[str, Any]) -> str:
+        """Build a refinement prompt from an existing draft payload."""
+        draft_json = json.dumps(draft_payload, indent=2, ensure_ascii=True)
+        return (
+            f"{SYSTEM_PROMPT}\n\n"
+            "Task:\n"
+            "Refine the draft JSON into a better CAD assembly plan.\n"
+            "Preserve the user's intent but improve part naming, placement, orientation, and target/cut relationships.\n"
+            "Convert obvious generic cylinders into specific mechanical parts when the prompt supports it.\n"
+            "Keep parts separate unless the prompt explicitly requests a fused solid.\n"
+            "If a component should cut or bore another component, set target on that component.\n\n"
+            "Original user request:\n"
+            f"{prompt}\n\n"
+            "Draft JSON to refine:\n"
+            f"{draft_json}\n\n"
+            "Output rules:\n"
+            "- Return JSON only\n"
+            "- No markdown, no prose, no comments\n"
+            "- Include top-level key 'components' only\n"
+            "- Preserve valid existing dimensions, improve structure and metadata\n"
         )

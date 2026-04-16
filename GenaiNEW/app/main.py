@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from app.gemini_service import GeminiError, GeminiService
 from app.groq_service import GroqError, GroqService
 from app.merger import generate_scripts
+from app.pipeline import safe_generate_payload
 from app.parser import ParseError, parse_components
 from app.validator import ValidationError, validate_components
 
@@ -141,8 +142,7 @@ def generate(payload: GenerateRequest) -> GenerateResponse:
     LOGGER.info("Received generation request")
 
     try:
-        service = create_llm_service(payload.provider)
-        raw_json = service.parse_prompt_to_json(payload.prompt)
+        raw_json = safe_generate_payload(payload.prompt, payload.provider)
         components = parse_components(raw_json)
         validated = validate_components(components)
         blender_script, cadquery_script = generate_scripts(validated)

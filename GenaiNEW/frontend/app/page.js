@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 const STARTER_PROMPT = "Create a gear with 20 teeth and a center hole";
 
@@ -12,11 +12,31 @@ export default function HomePage() {
   const [quotaError, setQuotaError] = useState("");
   const [response, setResponse] = useState(null);
   const [activeTab, setActiveTab] = useState("blender");
+  const [copyStatus, setCopyStatus] = useState("");
+  const copyTimerRef = useRef(null);
 
   const apiBase = useMemo(
     () => process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000",
     []
   );
+
+  const copyText = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus(`${label} copied`);
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopyStatus(""), 1800);
+    } catch {
+      setCopyStatus(`Copy failed for ${label}`);
+    }
+  };
+
+  const componentText = response ? JSON.stringify(response.components, null, 2) : "";
+  const blenderText = response ? response.blender_script : "";
+  const cadqueryText = response ? response.cadquery_script : "";
+  const activeScriptText = activeTab === "blender" ? blenderText : cadqueryText;
 
   const onGenerate = async (event) => {
     event.preventDefault();
@@ -100,11 +120,17 @@ export default function HomePage() {
         <article className="panel">
           <div className="panel-head">
             <h2>Components</h2>
+            <button
+              type="button"
+              className="copy-btn"
+              onClick={() => copyText(componentText, "Components JSON")}
+              disabled={!response}
+            >
+              Copy
+            </button>
           </div>
           <pre>
-            {response
-              ? JSON.stringify(response.components, null, 2)
-              : "Run a prompt to view parsed components."}
+            {response ? componentText : "Run a prompt to view parsed components."}
           </pre>
         </article>
 
@@ -126,17 +152,25 @@ export default function HomePage() {
               >
                 CadQuery
               </button>
+              <button
+                type="button"
+                className="copy-btn"
+                onClick={() => copyText(activeScriptText, `${activeTab === "blender" ? "Blender" : "CadQuery"} script`)}
+                disabled={!response}
+              >
+                Copy
+              </button>
             </div>
           </div>
           <pre>
             {!response
               ? "Run a prompt to view scripts."
-              : activeTab === "blender"
-                ? response.blender_script
-                : response.cadquery_script}
+              : activeScriptText}
           </pre>
         </article>
       </section>
+
+      {copyStatus ? <p className="copy-status">{copyStatus}</p> : null}
     </main>
   );
 }

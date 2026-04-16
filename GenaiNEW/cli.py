@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from app.gemini_service import GeminiError, GeminiService
 from app.groq_service import GroqError, GroqService
 from app.merger import generate_scripts
+from app.pipeline import safe_generate_payload
 from app.parser import ParseError, parse_components
 from app.validator import ValidationError, validate_components
 
@@ -35,15 +36,7 @@ def main() -> int:
     args = build_parser().parse_args()
 
     try:
-        provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
-        if provider == "groq":
-            service = GroqService()
-        elif provider == "gemini":
-            service = GeminiService()
-        else:
-            raise ValueError(f"Unsupported LLM_PROVIDER '{provider}'. Use 'gemini' or 'groq'.")
-
-        payload = service.parse_prompt_to_json(args.prompt)
+        payload = safe_generate_payload(args.prompt)
         components = parse_components(payload)
         validated = validate_components(components)
         blender_script, cadquery_script = generate_scripts(validated)
