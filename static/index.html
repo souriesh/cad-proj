@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="GenAI 3D CAD Model Generator — Transform text and sketches into 3D models using AI">
+    <title>CAD Forge — AI 3D Model Generator</title>
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Three.js -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <!-- App Styles -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- ============================================================= -->
+        <!-- LEFT SIDEBAR — History                                        -->
+        <!-- ============================================================= -->
+        <aside class="sidebar" id="sidebar-history">
+            <div class="sidebar-header">
+                <h2 class="sidebar-title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    History
+                </h2>
+                <button class="btn-icon" id="btn-new-chat" title="New Generation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="history-list" id="history-list">
+                <div class="history-empty">
+                    <p>No generations yet.</p>
+                    <p class="text-muted">Describe a 3D model to get started.</p>
+                </div>
+            </div>
+            <!-- RAG Status -->
+            <div class="sidebar-footer">
+                <div class="rag-status" id="rag-status">
+                    <div class="rag-info">
+                        <span class="rag-label">RAG Database</span>
+                        <span class="rag-count" id="rag-count">0 docs</span>
+                    </div>
+                    <div class="rag-actions" style="display:flex;gap:4px;">
+                        <button class="btn-small btn-placeholder" id="btn-rag-search" title="RAG Retrieval (Placeholder)">
+                            Test
+                        </button>
+                        <button class="btn-small btn-placeholder" id="btn-rag-ingest" title="RAG Ingestion (Placeholder)">
+                            Ingest
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ============================================================= -->
+        <!-- CENTER — Input Area                                           -->
+        <!-- ============================================================= -->
+        <main class="main-panel" id="main-panel">
+            <!-- Global Error Alert -->
+            <div id="global-error" class="global-alert hidden">
+                <div class="alert-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <div class="alert-content" id="global-error-message"></div>
+                <button class="btn-icon alert-close" id="btn-close-error">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="main-content">
+                <!-- Top Actions -->
+                <div class="top-actions">
+                    <button class="btn-icon" id="btn-settings" title="Model Config">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Hero / Branding -->
+                <div class="hero" id="hero-section">
+                    <div class="hero-brand">
+                        <div class="hero-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                                <circle cx="12" cy="12" r="4"/>
+                            </svg>
+                        </div>
+                        <h1 class="hero-title">CAD Forge</h1>
+                        <p class="hero-subtitle">Generative AI for precise mechanical engineering</p>
+                    </div>
+                </div>
+
+                <!-- Pipeline Status -->
+                <div class="pipeline-status hidden" id="pipeline-status">
+                    <div class="status-steps">
+                        <div class="status-step" data-step="reasoning">
+                            <div class="step-indicator"></div>
+                            <span>Spatial Reasoning</span>
+                        </div>
+                        <div class="status-step" data-step="generating">
+                            <div class="step-indicator"></div>
+                            <span>Code Generation</span>
+                        </div>
+                        <div class="status-step" data-step="executing">
+                            <div class="step-indicator"></div>
+                            <span>Building Model</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Area -->
+                <div class="results-area hidden" id="results-area">
+                    
+                    <!-- Debug Area (Collapsible) -->
+                    <details class="debug-panel" id="debug-panel">
+                        <summary>Debug Output (JSON & Internals)</summary>
+                        <div class="debug-content">
+                            <h4>Stage 1: Parsed JSON Spec</h4>
+                            <pre class="code-block"><code id="debug-json"></code></pre>
+                            
+                            <h4>Stage 2: Code Generation Log</h4>
+                            <div id="debug-code-log" class="debug-log-list"></div>
+                        </div>
+                    </details>
+
+                    <!-- Code viewer -->
+                    <div class="result-card" id="result-code-card">
+                        <div class="card-header">
+                            <h3>Generated CadQuery Code</h3>
+                            <button class="btn-icon btn-copy" id="btn-copy-code" title="Copy code">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="9" y="9" width="13" height="13" rx="2"/>
+                                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <pre class="code-block"><code id="result-code"></code></pre>
+                    </div>
+                    <!-- Error display -->
+                    <div class="result-card result-error hidden" id="result-error-card">
+                        <div class="card-header"><h3>Error</h3></div>
+                        <pre class="error-block"><code id="result-error"></code></pre>
+                    </div>
+                </div>
+
+                <!-- Input Section (always at bottom) -->
+                <div class="input-section" id="input-section">
+                    <!-- Tabs: Draw / Upload -->
+                    <div class="input-tabs">
+                        <button class="tab-btn active" data-tab="draw" id="tab-draw">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+                                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+                                <path d="M2 2l7.586 7.586"/>
+                            </svg>
+                            Draw
+                        </button>
+                        <button class="tab-btn" data-tab="upload" id="tab-upload">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            Upload
+                        </button>
+                        <button class="tab-btn" data-tab="none" id="tab-none">
+                            Text Only
+                        </button>
+                    </div>
+
+                    <!-- Draw Canvas Area -->
+                    <div class="input-tab-content active" id="content-draw">
+                        <div class="sketch-container">
+                            <canvas id="sketch-canvas" width="600" height="300"></canvas>
+                            <div class="sketch-tools">
+                                <div class="tool-group">
+                                    <button class="tool-btn active" id="tool-pen" title="Pen">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                            <path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+                                        </svg>
+                                    </button>
+                                    <button class="tool-btn" id="tool-eraser" title="Eraser">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                            <path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L14.8 1.4c.8-.8 2-.8 2.8 0l5 5c.8.8.8 2 0 2.8L11 20"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="tool-group">
+                                    <label class="tool-label">Size</label>
+                                    <input type="range" id="brush-size" min="1" max="20" value="3" class="tool-range">
+                                </div>
+                                <div class="tool-group">
+                                    <label class="tool-label">Color</label>
+                                    <input type="color" id="brush-color" value="#ffffff" class="tool-color">
+                                </div>
+                                <div class="tool-group">
+                                    <button class="tool-btn" id="tool-undo" title="Undo">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                            <polyline points="1 4 1 10 7 10"/>
+                                            <path d="M3.51 15a9 9 0 102.13-9.36L1 10"/>
+                                        </svg>
+                                    </button>
+                                    <button class="tool-btn" id="tool-clear" title="Clear">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                            <polyline points="3 6 5 6 21 6"/>
+                                            <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m4 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Upload Area -->
+                    <div class="input-tab-content" id="content-upload">
+                        <div class="upload-zone" id="upload-zone">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48" class="upload-icon">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            <p class="upload-text">Drag & drop a sketch image here</p>
+                            <p class="upload-subtext">or click to browse</p>
+                            <input type="file" id="file-input" accept="image/*" class="file-input-hidden">
+                        </div>
+                        <div class="upload-preview hidden" id="upload-preview">
+                            <img id="preview-image" alt="Uploaded sketch">
+                            <button class="btn-remove-upload" id="btn-remove-upload" title="Remove image">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                                    <line x1="18" y1="6" x2="6" y2="18"/>
+                                    <line x1="6" y1="6" x2="18" y2="18"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Text Input Bar -->
+                    <div class="prompt-bar">
+                        <textarea
+                            id="prompt-input"
+                            placeholder="Describe an industrial part... (e.g., 'a spur gear with 24 teeth and a 25mm bore' or 'a stepped driveshaft with keyway')"
+                            rows="1"
+                        ></textarea>
+                        <button class="btn-send" id="btn-send" title="Generate 3D Model">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="22" y1="2" x2="11" y2="13"/>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ============================================================= -->
+        <!-- RIGHT SIDEBAR — 3D Viewer                                     -->
+        <!-- ============================================================= -->
+        <aside class="viewer-panel" id="viewer-panel">
+            <div class="viewer-header">
+                <h2 class="viewer-title">3D Preview</h2>
+                <div class="viewer-actions">
+                    <button class="btn-icon" id="btn-upload-model" title="Upload Model Manually (STL)">
+                        <span class="btn-label">Upload</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                    </button>
+                    <input type="file" id="model-upload-input" accept=".stl,.step,.stp" class="hidden">
+                    <button class="btn-icon" id="btn-download-stl" title="Download STL" disabled>
+                        <span class="btn-label">STL</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                    </button>
+                    <button class="btn-icon" id="btn-download-step" title="Download STEP" disabled>
+                        <span class="btn-label">STEP</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="viewer-canvas-container" id="viewer-container">
+                <canvas id="viewer-canvas"></canvas>
+                <div class="viewer-placeholder" id="viewer-placeholder">
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" width="64" height="64" opacity="0.3">
+                        <path d="M24 4 L44 16 V32 L24 44 L4 32 V16 Z"/>
+                        <path d="M24 4 V44 M4 16 L44 32 M44 16 L4 32" opacity="0.3"/>
+                    </svg>
+                    <p>Your 3D model will appear here</p>
+                </div>
+                <div class="viewer-placeholder hidden" id="viewer-unsupported" style="color:var(--error); background:rgba(239, 68, 68, 0.05);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="48" height="48">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <p style="margin-top:12px; font-weight:600;">STEP Preview Not Supported</p>
+                    <p style="font-size:12px; color:var(--text-secondary); max-width:280px; margin-top:8px;">
+                        Three.js cannot render STEP natively. Use the STL format for 3D preview, or download the STEP file for CAD software.
+                    </p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- RAG Ingestion Modal -->
+    <div class="modal-overlay hidden" id="rag-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>RAG Database Ingestion</h3>
+                <button class="btn-icon modal-close" id="btn-rag-modal-close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Ingest the text2cad dataset into the RAG vector database. This enables the AI to reference real CadQuery examples during code generation.</p>
+                <div class="form-group">
+                    <label for="ingest-max-rows">Max rows to ingest (leave empty for all):</label>
+                    <input type="number" id="ingest-max-rows" placeholder="e.g. 10000" class="form-input">
+                </div>
+                <div class="ingest-progress hidden" id="ingest-progress">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="ingest-progress-fill"></div>
+                    </div>
+                    <p class="progress-text" id="ingest-progress-text">Ingesting...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-primary" id="btn-start-ingest">Start Ingestion</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RAG Search Modal -->
+    <div class="modal-overlay hidden" id="rag-search-modal">
+        <div class="modal" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h3>Test RAG Retrieval</h3>
+                <button class="btn-icon modal-close" id="btn-rag-search-close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 12px; font-size: 13px; color: var(--text-muted);">Manually query the vector database to see what CadQuery examples are retrieved for a given description.</p>
+                <div class="form-group" style="display:flex; gap:8px;">
+                    <input type="text" id="rag-search-query" placeholder="e.g. A spur gear with 24 teeth" class="form-input" style="flex:1;">
+                    <button class="btn-primary" id="btn-run-rag-search">Search</button>
+                </div>
+                <div id="rag-search-results" style="margin-top: 16px; display:flex; flex-direction:column; gap:12px; max-height:400px; overflow-y:auto;">
+                    <!-- Results injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay hidden" id="settings-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>Model Configuration</h3>
+                <button class="btn-icon modal-close" id="btn-settings-close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="settings-provider">Provider Model Type</label>
+                    <select id="settings-provider" class="form-input">
+                        <option value="ollama">Local (Ollama)</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="anthropic">Anthropic</option>
+                        <option value="gemini">Google Gemini</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="settings-model">Model Name</label>
+                    <input type="text" id="settings-model" placeholder="e.g. gemma4:e4b or gpt-4o" class="form-input">
+                </div>
+                <div class="form-group" id="settings-api-group">
+                    <label for="settings-api-key">API Key (stored locally)</label>
+                    <input type="password" id="settings-api-key" placeholder="sk-..." class="form-input">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-primary" id="btn-settings-save">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- App Scripts (modules) -->
+    <script type="module" src="viewer.js"></script>
+    <script type="module" src="sketchpad.js"></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
